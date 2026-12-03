@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <title>Caregiver dashboard | Neighbourly Care</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <a class="brand" href="{{ url_for('index') }}" aria-label="Neighbourly Care home">
+      <span class="brand-mark" aria-hidden="true">+</span>
+      <span>Neighbourly Care</span>
+    </a>
+    <nav class="main-nav" aria-label="Account navigation">
+      <span class="nav-greeting">{{ user["name"] }} · Caregiver</span>
+      <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <button class="nav-logout" type="submit">Log out</button>
+      </form>
+    </nav>
+  </header>
+
+  <div class="caregiver-layout">
+    <aside class="caregiver-sidebar">
+      <p class="eyebrow">Caregiver tools</p>
+      <nav aria-label="Caregiver dashboard sections">
+        <a href="#overview">Overview</a>
+        <a href="#assistance">Assistance</a>
+        <a href="#visits">Service visits</a>
+        <a href="#check-ins">Daily check-ins</a>
+        <a href="#notifications">Notifications</a>
+        <a href="#invitations">Invitations</a>
+      </nav>
+    </aside>
+
+    <main class="caregiver-dashboard" id="main-content">
+      <section class="caregiver-welcome" id="overview">
+        <p class="eyebrow">Authorized care overview</p>
+        <h1>Welcome, {{ user["name"] }}</h1>
+        <p>These details are limited to elderly users who accepted your caregiver invitation.</p>
+      </section>
+
+      <section class="caregiver-summary" aria-label="Care summary">
+        <article class="summary-card">
+          <span class="summary-value">{{ summary["elderly_users"] }}</span>
+          <span class="summary-label">Elderly users assigned</span>
+        </article>
+        <article class="summary-card">
+          <span class="summary-value">{{ summary["pending_requests"] }}</span>
+          <span class="summary-label">Pending assistance requests</span>
+        </article>
+        <article class="summary-card">
+          <span class="summary-value">{{ summary["upcoming_visits"] }}</span>
+          <span class="summary-label">Upcoming service visits</span>
+        </article>
+        <article class="summary-card summary-complete">
+          <span class="summary-value">{{ summary["completed_checkins"] }}</span>
+          <span class="summary-label">Completed check-ins today</span>
+        </article>
+        <article class="summary-card{% if summary['overdue_checkins'] %} summary-overdue{% endif %}">
+          <span class="summary-value">{{ summary["overdue_checkins"] }}</span>
+          <span class="summary-label">Overdue check-ins today</span>
+        </article>
+      </section>
+
+      <section class="caregiver-section" id="assistance">
+        <div class="caregiver-section-heading">
+          <div><p class="eyebrow">Household support</p><h2>Assistance management</h2></div>
+          <span class="section-count">{{ incoming_assistance_requests|length }} requests</span>
+        </div>
+        <div class="table-scroll">
+          <table class="caregiver-table">
+            <thead>
+              <tr>
+                <th scope="col">Elderly user</th>
+                <th scope="col">Service</th>
+                <th scope="col">Request details</th>
+                <th scope="col">Preferred date</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for assistance_request in incoming_assistance_requests %}
+              <tr>
+                <td>{{ assistance_request["elderly_name"] }}</td>
+                <td>{{ assistance_request["service_type"] }}</td>
+                <td class="table-description">{{ assistance_request["description"] }}</td>
+                <td>{{ assistance_request["display_date"] }}</td>
+                <td><span class="status-pill status-{{ assistance_request['status'] }}">{{ assistance_request["status"].replace("_", " ").title() }}</span></td>
+                <td class="table-actions">
+                  {% if assistance_request["status"] == "pending" %}
+                  <form method="post" action="{{ url_for('assistance_request_status', request_id=assistance_request['id']) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="status" value="accepted">
+                    <button class="button button-primary" type="submit">Accept</button>
+                  </form>
+                  <form method="post" action="{{ url_for('assistance_request_status', request_id=assistance_request['id']) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="status" value="cancelled">
+                    <button class="button button-secondary" type="submit">Reject</button>
+                  </form>
+                  {% elif assistance_request["assigned_caregiver_id"] == user["id"] and assistance_request["status"] == "accepted" %}
+                  <form method="post" action="{{ url_for('assistance_request_status', request_id=assistance_request['id']) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="status" value="in_progress">
+                    <button class="button button-primary" type="submit">Start</button>
+                  </form>
+                  {% elif assistance_request["assigned_caregiver_id"] == user["id"] and assistance_request["status"] == "in_progress" %}
+                  <form method="post" action="{{ url_for('assistance_request_status', request_id=assistance_request['id']) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="status" value="completed">
+                    <button class="button button-primary" type="submit">Complete</button>
+                  </form>
+                  {% else %}
+                  <span class="table-muted">No action</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr><td class="table-empty" colspan="6">No requests are available from your linked elderly users.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="caregiver-section" id="visits">
+        <div class="caregiver-section-heading">
+          <div><p class="eyebrow">Appointments</p><h2>Service visit management</h2></div>
+          <span class="section-count">{{ incoming_service_visits|length }} upcoming</span>
+        </div>
+        <div class="table-scroll">
+          <table class="caregiver-table">
+            <thead>
+              <tr>
+                <th scope="col">Elderly user</th>
+                <th scope="col">Service</th>
+                <th scope="col">Date and time</th>
+                <th scope="col">Instructions</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for visit in incoming_service_visits %}
+              <tr>
+                <td>{{ visit["elderly_name"] }}</td>
+                <td>{{ visit["service_type"] }}</td>
+                <td>{{ visit["display_date"] }} · {{ visit["visit_time"] }}</td>
+                <td class="table-description">{{ visit["instructions"] or "—" }}</td>
+                <td><span class="status-pill status-{{ visit['status'] }}">{{ visit["status"].title() }}</span></td>
+                <td class="table-actions">
+                  {% if visit["status"] == "requested" %}
+                  <form method="post" action="{{ url_for('service_visit_status', visit_id=visit['id']) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="status" value="confirmed">
+                    <button class="button button-primary" type="submit">Confirm</button>
+                  </form>
+                  <form method="post" action="{{ url_for('service_visit_status', visit_id=visit['id']) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="status" value="cancelled">
+                    <button class="button button-secondary" type="submit">Decline</button>
+                  </form>
+                  {% elif visit["status"] == "confirmed" and visit["caregiver_id"] == user["id"] %}
+                  <form method="post" action="{{ url_for('service_visit_status', visit_id=visit['id']) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="status" value="completed">
+                    <button class="button button-primary" type="submit">Complete</button>
+                  </form>
+                  <form method="post" action="{{ url_for('service_visit_status', visit_id=visit['id']) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="status" value="cancelled">
+                    <button class="button button-secondary" type="submit">Cancel</button>
+                  </form>
+                  {% else %}
+                  <span class="table-muted">No action</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr><td class="table-empty" colspan="6">No upcoming visits are available from your linked elderly users.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="caregiver-section" id="check-ins">
+        <div class="caregiver-section-heading">
+          <div><p class="eyebrow">Daily wellbeing</p><h2>Check-in monitoring</h2></div>
+          <span class="section-count">{{ caregiver_checkins|length }} linked users</span>
+        </div>
+        <div class="table-scroll">
+          <table class="caregiver-table">
+            <thead>
+              <tr>
+                <th scope="col">Elderly user</th>
+                <th scope="col">Today's status</th>
+                <th scope="col">Last completed check-in</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for checkin in caregiver_checkins %}
+              <tr>
+                <td>{{ checkin["elderly_name"] }}</td>
+                <td><span class="status-pill status-{{ checkin['today_status'] or 'not-scheduled' }}">{{ checkin["display_status"] }}</span></td>
+                <td>{{ checkin["latest_display"] }}</td>
+              </tr>
+              {% else %}
+              <tr><td class="table-empty" colspan="3">No elderly users are linked to your account.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">An overdue check-in does not by itself indicate an emergency.</p>
+      </section>
+
+      <section class="caregiver-section" id="notifications">
+        <div class="caregiver-section-heading">
+          <div><p class="eyebrow">Contact alerts</p><h2>Notification history</h2></div>
+          <span class="section-count">{{ notification_history|length }} records</span>
+        </div>
+        <div class="table-scroll">
+          <table class="caregiver-table">
+            <thead>
+              <tr>
+                <th scope="col">Elderly user</th>
+                <th scope="col">Created</th>
+                <th scope="col">Email status</th>
+                <th scope="col">Acknowledgement</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for notification in notification_history %}
+              <tr>
+                <td>{{ notification["elderly_name"] }}</td>
+                <td>{{ notification["created_display"] }}</td>
+                <td>
+                  <span class="status-pill status-{{ notification['status'] }}">{{ notification["display_status"] }}</span>
+                  {% if notification["sent_at"] %}<span class="table-subtext">Sent {{ notification["sent_display"] }}</span>{% endif %}
+                </td>
+                <td>
+                  {% if notification["acknowledged_at"] %}
+                  Acknowledged {{ notification["acknowledged_display"] }}
+                  {% else %}
+                  Not acknowledged
+                  {% endif %}
+                  {% if notification["resolved_at"] %}<span class="table-subtext">Resolved after a late check-in</span>{% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr><td class="table-empty" colspan="4">No notifications are available from your linked elderly users.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">Email status does not confirm that a contact read the alert.</p>
+      </section>
+
+      <section class="caregiver-section" id="invitations">
+        <div class="caregiver-section-heading">
+          <div><p class="eyebrow">Access requests</p><h2>Pending invitations</h2></div>
+          <span class="section-count">{{ caregiver_invitations|length }} pending</span>
+        </div>
+        <div class="table-scroll">
+          <table class="caregiver-table">
+            <thead>
+              <tr><th scope="col">Elderly user</th><th scope="col">Invited</th><th scope="col">Actions</th></tr>
+            </thead>
+            <tbody>
+              {% for invitation in caregiver_invitations %}
+              <tr>
+                <td>{{ invitation["elderly_name"] }}</td>
+                <td>{{ invitation["created_at"] }}</td>
+                <td class="table-actions">
+                  <form method="post" action="{{ url_for('caregiver_invitation_response', invitation_id=invitation['id']) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="response" value="accept">
+                    <button class="button button-primary" type="submit">Accept</button>
+                  </form>
+                  <form method="post" action="{{ url_for('caregiver_invitation_response', invitation_id=invitation['id']) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="response" value="decline">
+                    <button class="button button-secondary" type="submit">Decline</button>
+                  </form>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td class="table-empty" colspan="3">No pending caregiver invitations.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  {% include "_messages.html" %}
+  <footer class="site-footer">
+    <span>Neighbourly Care · Your wellbeing matters.</span>
+    <span>Data shown only for accepted caregiver links.</span>
+  </footer>
+</body>
+</html>

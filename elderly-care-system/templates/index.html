@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <title>Home | Neighbourly Care</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <a class="brand" href="{{ url_for('index') }}" aria-label="Neighbourly Care home">
+      <span class="brand-mark" aria-hidden="true">+</span>
+      <span>Neighbourly Care</span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="#contact">Contact</a>
+      {% if user %}
+      <a href="{{ url_for('dashboard') }}">My dashboard</a>
+      <span class="nav-greeting">Hello, {{ user["name"] }} · {{ role_labels[user["role"]] }}</span>
+      <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <button class="nav-logout" type="submit">Log out</button>
+      </form>
+      {% else %}
+      <a href="{{ url_for('login') }}">Log in</a>cd 
+      <a class="nav-register" href="{{ url_for('register') }}">Register</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main id="main-content">
+    <section class="welcome-panel" aria-labelledby="welcome-title">
+      <div class="welcome-copy">
+        <p class="eyebrow">Here for you, every day</p>
+        <h1 id="welcome-title">{% if user %}Welcome back, {{ user["name"] }}{% else %}Welcome to Neighbourly Care{% endif %}</h1>
+        <p class="welcome-text">A little help can make a big difference. What would you like to do today?</p>
+        <a class="text-link" href="{{ url_for('dashboard') }}">View your care dashboard <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="welcome-art" aria-hidden="true">
+        <span class="sun"></span>
+        <span class="house">⌂</span>
+        <span class="art-caption">Care, close to home</span>
+      </div>
+    </section>
+
+    <section class="section-block" aria-labelledby="quick-actions-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">How can we help?</p>
+          <h2 id="quick-actions-title">Your quick actions</h2>
+        </div>
+      </div>
+      <div class="action-grid">
+        <button class="action-card" type="button" data-open-dialog="request-dialog">
+          <span class="action-icon icon-green" aria-hidden="true">⌂</span>
+          <span class="action-title">Request household assistance</span>
+          <span class="action-description">Get help with everyday tasks at home.</span>
+          <span class="action-arrow" aria-hidden="true">→</span>
+        </button>
+        {% if user is none or user["role"] == "elderly" %}
+        <button class="action-card" type="button" data-open-dialog="visit-dialog">
+          <span class="action-icon icon-blue" aria-hidden="true">▦</span>
+          <span class="action-title">Schedule a visit</span>
+          <span class="action-description">Choose a day and time that suits you.</span>
+          <span class="action-arrow" aria-hidden="true">→</span>
+        </button>
+        {% endif %}
+        <button class="action-card" type="button" data-open-dialog="checkin-dialog">
+          <span class="action-icon icon-peach" aria-hidden="true">✓</span>
+          <span class="action-title">Daily check-in</span>
+          <span class="action-description">Record that you are doing well for today.</span>
+          <span class="action-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="contact-panel" id="contact" aria-labelledby="contact-title">
+      <div class="contact-icon" aria-hidden="true">☎</div>
+      <div class="contact-copy">
+        <p class="eyebrow">We're happy to help</p>
+        <h2 id="contact-title">Contact information</h2>
+        <p>For day-to-day support, contact your trusted caregiver. If there is immediate danger, contact your local emergency services.</p>
+      </div>
+      <div class="contact-details">
+        <strong>For emergencies</strong>
+        <span>Contact your local emergency services.</span>
+      </div>
+    </section>
+  </main>
+
+  {% include "_messages.html" %}
+  {% include "action_dialogs.html" %}
+  <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
+
+  <footer class="site-footer">
+    <span>Neighbourly Care · Support for everyday living.</span>
+    <span>Simple, thoughtful care at home.</span>
+  </footer>
+</body>
+</html>

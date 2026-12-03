@@ -1,0 +1,75 @@
+<dialog class="action-dialog" id="request-dialog" aria-labelledby="request-dialog-title">
+  <form class="dialog-form" method="post" action="{{ url_for('assistance_requests') }}" data-loading-message="Sending your request. Please wait.">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <div class="dialog-heading">
+      <div><p class="eyebrow">Household assistance</p><h2 id="request-dialog-title">How can we help?</h2></div>
+      <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+    </div>
+    <label for="request-type">What do you need help with?</label>
+    <select id="request-type" name="type" required>
+      <option value="">Choose a type of help</option>
+      {% for assistance_type in assistance_types %}
+      <option value="{{ assistance_type }}">{{ assistance_type }}</option>
+      {% endfor %}
+    </select>
+      <label for="request-preferred-date">Preferred date</label>
+      <input id="request-preferred-date" name="preferred_date" type="date" required>
+      <label for="request-description">Description</label>
+      <textarea id="request-description" name="description" rows="3" minlength="5" maxlength="300" required placeholder="Briefly describe the help you need"></textarea>
+      <p class="sample-note">Please avoid including sensitive medical information.</p>
+    <div class="dialog-actions">
+      <button class="button button-secondary" type="button" data-close-dialog>Cancel</button>
+      <button class="button button-primary" type="submit">Send request</button>
+    </div>
+  </form>
+</dialog>
+
+{% if user is none or user["role"] == "elderly" %}
+<dialog class="action-dialog" id="visit-dialog" aria-labelledby="visit-dialog-title">
+  <form class="dialog-form" method="post" action="{{ url_for('service_visits') }}" data-loading-message="Saving your visit. Please wait.">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <div class="dialog-heading">
+      <div><p class="eyebrow">Plan ahead</p><h2 id="visit-dialog-title">Schedule a visit</h2></div>
+      <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+    </div>
+    <label for="visit-date">Preferred date</label>
+    <input id="visit-date" name="date" type="date" min="{{ today }}" required>
+    <label for="visit-service-type">Type of service</label>
+    <select id="visit-service-type" name="service_type" required>
+      <option value="">Choose a service</option>
+      {% for assistance_type in assistance_types %}
+      <option value="{{ assistance_type }}">{{ assistance_type }}</option>
+      {% endfor %}
+    </select>
+    <label for="visit-instructions">Optional instructions</label>
+    <textarea id="visit-instructions" name="instructions" rows="3" maxlength="300" placeholder="Add helpful details for the visit"></textarea>
+    <label for="visit-time">Preferred time</label>
+    <select id="visit-time" name="time" required>
+      <option value="">Select a time</option>
+      {% for visit_time in visit_times %}
+      <option value="{{ visit_time }}">{{ visit_time }}</option>
+      {% endfor %}
+    </select>
+    <div class="dialog-actions">
+      <button class="button button-secondary" type="button" data-close-dialog>Cancel</button>
+      <button class="button button-primary" type="submit">Save visit</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+
+<dialog class="action-dialog checkin-dialog" id="checkin-dialog" aria-labelledby="checkin-dialog-title">
+  <form class="dialog-form" method="post" action="{{ url_for('daily_check_in') }}" data-loading-message="Recording your check-in. Please wait.">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <div class="dialog-heading">
+      <div><p class="eyebrow">Daily check-in</p><h2 id="checkin-dialog-title">Are you doing well?</h2></div>
+      <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+    </div>
+    <p>Confirm your check-in to update your status on the dashboard.</p>
+    <p class="sample-note">A missed check-in by itself does not confirm an emergency. You can still check in late to acknowledge it.</p>
+    <div class="dialog-actions">
+      <button class="button button-secondary" type="button" data-close-dialog>Not now</button>
+      <button class="button button-primary" type="submit">Yes, I'm doing well</button>
+    </div>
+  </form>
+</dialog>

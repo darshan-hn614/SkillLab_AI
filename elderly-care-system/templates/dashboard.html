@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <title>My dashboard | Neighbourly Care</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <a class="brand" href="{{ url_for('index') }}" aria-label="Neighbourly Care home">
+      <span class="brand-mark" aria-hidden="true">+</span>
+      <span>Neighbourly Care</span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="{{ url_for('index') }}">Home</a>
+      <a href="#contacts">{% if user["role"] == "elderly" %}Caregiver access{% else %}Invitations{% endif %}</a>
+      <span class="nav-greeting">{{ user["name"] }} · {{ role_labels[user["role"]] }}</span>
+      <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <button class="nav-logout" type="submit">Log out</button>
+      </form>
+    </nav>
+  </header>
+
+  <main id="main-content">
+    <section class="dashboard-welcome">
+      <div>
+        <p class="eyebrow">Your care at a glance</p>
+        <h1>Welcome back, {{ user["name"] }}</h1>
+        <p>Here is what is happening with your care this week.</p>
+      </div>
+      <button class="button button-primary" type="button" data-open-dialog="request-dialog">+ New request</button>
+    </section>
+
+    <section class="dashboard-grid" aria-label="Care overview">
+      {% if user["role"] == "elderly" %}
+      <article class="info-card visits-card">
+        <div class="card-heading">
+          <span class="action-icon icon-blue" aria-hidden="true">▦</span>
+          <div><p class="eyebrow">Calendar</p><h2>Upcoming appointments</h2></div>
+        </div>
+        <ul class="item-list">
+          {% for visit in visits %}
+          <li class="list-item">
+            <span class="date-badge"><strong>{{ visit["visit_day"] }}</strong><span>{{ visit["visit_month"] }}</span></span>
+            <span class="item-copy">
+              <strong>{{ visit["service_type"] }}</strong>
+              <span>{{ visit["display_date"] }} · {{ visit["visit_time"] }}</span>
+              {% if visit["instructions"] %}<span>{{ visit["instructions"] }}</span>{% endif %}
+              {% if visit["caregiver_name"] %}<span>Caregiver: {{ visit["caregiver_name"] }}</span>{% endif %}
+            </span>
+            <span class="status-pill status-pending">{{ visit["status"].title() }}</span>
+          </li>
+          {% if visit["status"] in ("requested", "confirmed") %}
+          <li class="list-item">
+            <form method="post" action="{{ url_for('service_visit_status', visit_id=visit['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="cancelled">
+              <button class="button button-secondary" type="submit">Cancel appointment</button>
+            </form>
+          </li>
+          {% endif %}
+          {% else %}
+          <li class="empty-state">No upcoming visits are scheduled.</li>
+          {% endfor %}
+        </ul>
+        <button class="button button-secondary" type="button" data-open-dialog="visit-dialog">Schedule a visit</button>
+      </article>
+      {% else %}
+      <article class="info-card visits-card">
+        <div class="card-heading">
+          <span class="action-icon icon-blue" aria-hidden="true">▦</span>
+          <div><p class="eyebrow">Linked elderly users</p><h2>Scheduled visits</h2></div>
+        </div>
+        <ul class="item-list">
+          {% for visit in incoming_service_visits %}
+          <li class="list-item">
+            <span class="date-badge"><strong>{{ visit["visit_day"] }}</strong><span>{{ visit["visit_month"] }}</span></span>
+            <span class="item-copy">
+              <strong>{{ visit["service_type"] }} · {{ visit["elderly_name"] }}</strong>
+              <span>{{ visit["display_date"] }} · {{ visit["visit_time"] }}</span>
+              {% if visit["instructions"] %}<span>{{ visit["instructions"] }}</span>{% endif %}
+            </span>
+            <span class="status-pill status-pending">{{ visit["status"].title() }}</span>
+          </li>
+          {% if visit["status"] == "requested" %}
+          <li class="list-item">
+            <form method="post" action="{{ url_for('service_visit_status', visit_id=visit['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="confirmed">
+              <button class="button button-primary" type="submit">Confirm visit</button>
+            </form>
+            <form method="post" action="{{ url_for('service_visit_status', visit_id=visit['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="cancelled">
+              <button class="button button-secondary" type="submit">Decline visit</button>
+            </form>
+          </li>
+          {% elif visit["status"] == "confirmed" and visit["caregiver_id"] == user["id"] %}
+          <li class="list-item">
+            <form method="post" action="{{ url_for('service_visit_status', visit_id=visit['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="completed">
+              <button class="button button-primary" type="submit">Mark completed</button>
+            </form>
+            <form method="post" action="{{ url_for('service_visit_status', visit_id=visit['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="cancelled">
+              <button class="button button-secondary" type="submit">Cancel visit</button>
+            </form>
+          </li>
+          {% endif %}
+          {% else %}
+          <li class="empty-state">No visits are available from linked elderly users.</li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% endif %}
+
+      <article class="info-card requests-card">
+        <div class="card-heading">
+          <span class="action-icon icon-green" aria-hidden="true">⌂</span>
+          <div><p class="eyebrow">Request history</p><h2>{% if user["role"] == "elderly" %}Your assistance requests{% else %}Your own assistance requests{% endif %}</h2></div>
+        </div>
+        <ul class="item-list">
+          {% for assistance_request in assistance_requests %}
+          <li class="list-item">
+            <span class="request-dot" aria-hidden="true"></span>
+            <span class="item-copy">
+              <strong>{{ assistance_request["service_type"] }}</strong>
+              <span>Preferred date: {{ assistance_request["preferred_date"] or "Not specified" }}</span>
+              <span>Submitted {{ assistance_request["created_at"] }}</span>
+              {% if assistance_request["description"] %}
+              <span class="request-description">{{ assistance_request["description"] }}</span>
+              {% endif %}
+            </span>
+            <span class="status-pill status-pending">{{ assistance_request["status"].replace("_", " ").title() }}</span>
+          </li>
+          {% if user["role"] == "elderly" and assistance_request["status"] == "pending" %}
+          <li class="list-item">
+            <form method="post" action="{{ url_for('assistance_request_status', request_id=assistance_request['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="cancelled">
+              <button class="button button-secondary" type="submit">Cancel request</button>
+            </form>
+          </li>
+          {% endif %}
+          {% else %}
+          <li class="empty-state">You have no assistance requests yet.</li>
+          {% endfor %}
+        </ul>
+        <button class="button button-secondary" type="button" data-open-dialog="request-dialog">Request assistance</button>
+      </article>
+
+      {% if user["role"] == "caregiver" %}
+      <article class="info-card requests-card">
+        <div class="card-heading">
+          <span class="action-icon icon-blue" aria-hidden="true">⌂</span>
+          <div><p class="eyebrow">Linked elderly users</p><h2>Incoming assistance requests</h2></div>
+        </div>
+        <ul class="item-list">
+          {% for incoming_request in incoming_assistance_requests %}
+          <li class="list-item">
+            <span class="request-dot" aria-hidden="true"></span>
+            <span class="item-copy">
+              <strong>{{ incoming_request["service_type"] }} · {{ incoming_request["elderly_name"] }}</strong>
+              <span>Preferred date: {{ incoming_request["preferred_date"] }}</span>
+              <span>{{ incoming_request["description"] }}</span>
+            </span>
+            <span class="status-pill status-pending">{{ incoming_request["status"].replace("_", " ").title() }}</span>
+          </li>
+          {% if incoming_request["status"] == "pending" %}
+          <li class="list-item">
+            <form method="post" action="{{ url_for('assistance_request_status', request_id=incoming_request['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="accepted">
+              <button class="button button-primary" type="submit">Accept</button>
+            </form>
+            <form method="post" action="{{ url_for('assistance_request_status', request_id=incoming_request['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="cancelled">
+              <button class="button button-secondary" type="submit">Reject</button>
+            </form>
+          </li>
+          {% elif incoming_request["status"] == "accepted" %}
+          <li class="list-item">
+            <form method="post" action="{{ url_for('assistance_request_status', request_id=incoming_request['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="in_progress">
+              <button class="button button-primary" type="submit">Start assistance</button>
+            </form>
+            <form method="post" action="{{ url_for('assistance_request_status', request_id=incoming_request['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="cancelled">
+              <button class="button button-secondary" type="submit">Cancel request</button>
+            </form>
+          </li>
+          {% elif incoming_request["status"] == "in_progress" %}
+          <li class="list-item">
+            <form method="post" action="{{ url_for('assistance_request_status', request_id=incoming_request['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="completed">
+              <button class="button button-primary" type="submit">Mark completed</button>
+            </form>
+            <form method="post" action="{{ url_for('assistance_request_status', request_id=incoming_request['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="status" value="cancelled">
+              <button class="button button-secondary" type="submit">Cancel request</button>
+            </form>
+          </li>
+          {% endif %}
+          {% else %}
+          <li class="empty-state">No requests are available from linked elderly users.</li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% endif %}
+
+      {% if user["role"] == "elderly" %}
+      <article class="info-card checkin-card">
+        <div class="card-heading">
+          <span class="action-icon icon-peach" aria-hidden="true">✓</span>
+          <div><p class="eyebrow">Today</p><h2>Daily check-in</h2></div>
+        </div>
+        <div class="checkin-status{% if today_checkin['status'] == 'completed' %} is-complete{% elif today_checkin['status'] == 'missed' %} is-overdue{% endif %}">
+          <span class="status-indicator" aria-hidden="true"></span>
+          <div>
+            <strong>Status: {{ today_checkin["display_status"] }}</strong>
+            {% if today_checkin["status"] == "missed" %}
+            <p>Your check-in is overdue, but this does not confirm an emergency. You can check in now to update your status.</p>
+            {% elif today_checkin["status"] == "completed" %}
+            <p>Thank you. Your check-in was recorded at {{ latest_checkin_display }}.</p>
+            {% else %}
+            <p>Please check in by {{ grace_deadline_display }}. You can check in early or during your grace period.</p>
+            {% endif %}
+          </div>
+        </div>
+        {% if today_checkin["status"] in ("scheduled", "missed") %}
+        <form method="post" action="{{ url_for('daily_check_in') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <button class="button button-primary button-checkin" type="submit">I Am Okay</button>
+        </form>
+        {% endif %}
+        <p><strong>Latest check-in:</strong> {{ latest_checkin_display }}</p>
+        <p><strong>Next scheduled check-in:</strong> {{ next_checkin_display }}</p>
+
+        <details class="checkin-settings" id="checkin-settings">
+          <summary>Change check-in schedule</summary>
+          <form class="dialog-form" method="post" action="{{ url_for('checkin_schedule') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <label for="daily-checkin-time">Daily check-in time</label>
+            <input id="daily-checkin-time" name="daily_time" type="time" value="{{ checkin_schedule['daily_time'] }}" required>
+            <label for="checkin-grace-period">Grace period in minutes</label>
+            <input id="checkin-grace-period" name="grace_period_minutes" type="number" min="5" max="240" step="5" value="{{ checkin_schedule['grace_period_minutes'] }}" required>
+            <button class="button button-secondary" type="submit">Save schedule</button>
+          </form>
+        </details>
+
+        <h3>Recent check-in history</h3>
+        <ul class="item-list checkin-history">
+          {% for event in checkin_history %}
+          <li class="list-item">
+            <span class="item-copy">
+              <strong>{{ event["display_event"] }}</strong>
+              <span>{{ event["display_time"] }}</span>
+              {% if event["details"] %}<span>{{ event["details"] }}</span>{% endif %}
+            </span>
+          </li>
+          {% else %}
+          <li class="empty-state">Your check-in history will appear here.</li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% else %}
+      <article class="info-card checkin-card">
+        <div class="card-heading">
+          <span class="action-icon icon-peach" aria-hidden="true">✓</span>
+          <div><p class="eyebrow">Caregiver account</p><h2>Check-in access</h2></div>
+        </div>
+        <p class="empty-state">Daily check-ins belong to an Elderly User account. This dashboard shows only your own records.</p>
+      </article>
+      {% endif %}
+
+      <article class="info-card contacts-card" id="contacts">
+        <div class="card-heading">
+          <span class="action-icon icon-lavender" aria-hidden="true">♡</span>
+          <div><p class="eyebrow">Request access</p><h2>{% if user["role"] == "elderly" %}Caregiver access{% else %}Caregiver invitations{% endif %}</h2></div>
+        </div>
+        {% if user["role"] == "elderly" %}
+        <p>Invite a registered caregiver. They can see your requests only after accepting.</p>
+        <form class="dialog-form" method="post" action="{{ url_for('caregiver_invitation') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <label for="caregiver-email">Caregiver account email</label>
+          <input id="caregiver-email" name="caregiver_email" type="email" maxlength="254" required>
+          <button class="button button-primary" type="submit">Send invitation</button>
+        </form>
+        <ul class="item-list">
+          {% for caregiver_link in caregiver_links %}
+          <li class="list-item">
+            <span class="item-copy">
+              <strong>{{ caregiver_link["caregiver_name"] }}</strong>
+              <span>{{ caregiver_link["caregiver_email"] }}</span>
+            </span>
+            <span class="status-pill status-pending">{{ caregiver_link["status"].title() }}</span>
+          </li>
+          {% else %}
+          <li class="empty-state">No caregiver invitations have been sent yet.</li>
+          {% endfor %}
+        </ul>
+        <h3 id="designated-contacts">Designated email contacts</h3>
+        <p>Authorize a person to receive an email if your check-in passes its grace period.</p>
+        <form class="dialog-form contact-form" method="post" action="{{ url_for('designated_contacts') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <label for="designated-contact-name">Contact name</label>
+          <input id="designated-contact-name" name="contact_name" maxlength="80" required>
+          <label for="designated-contact-email">Contact email</label>
+          <input id="designated-contact-email" name="contact_email" type="email" maxlength="254" required>
+          <label for="designated-contact-relationship">Relationship</label>
+          <input id="designated-contact-relationship" name="relationship" maxlength="50" required>
+          <label class="consent-field">
+            <input name="email_consent" type="checkbox" value="yes" required>
+            I authorize email alerts to this contact when I miss a check-in beyond the grace period.
+          </label>
+          <button class="button button-primary" type="submit">Add authorized contact</button>
+        </form>
+        <ul class="item-list designated-contact-list">
+          {% for contact in designated_contacts %}
+          <li class="list-item">
+            <span class="item-copy">
+              <strong>{{ contact["contact_name"] }} · {{ contact["relationship"] }}</strong>
+              <span>{{ contact["contact_email"] }}</span>
+              <span>
+                {% if contact["consent_status"] == "consented" and contact["elderly_authorized_at"] %}
+                Email alerts authorized
+                {% elif contact["consent_status"] == "declined" %}
+                Email alerts disabled
+                {% else %}
+                Email alerts not authorized
+                {% endif %}
+              </span>
+            </span>
+            <form method="post" action="{{ url_for('designated_contact_consent', contact_id=contact['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              {% if contact["consent_status"] == "consented" and contact["elderly_authorized_at"] %}
+              <input type="hidden" name="consent_status" value="declined">
+              <button class="button button-secondary" type="submit">Disable alerts</button>
+              {% else %}
+              <input type="hidden" name="consent_status" value="consented">
+              <button class="button button-primary" type="submit">Enable alerts</button>
+              {% endif %}
+            </form>
+          </li>
+          {% else %}
+          <li class="empty-state">No designated contacts have been added.</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p>Only elderly users who invite you and whose invitation you accept are linked to your account.</p>
+        <ul class="item-list">
+          {% for invitation in caregiver_invitations %}
+          <li class="list-item">
+            <span class="item-copy">
+              <strong>{{ invitation["elderly_name"] }}</strong>
+              <span>{{ invitation["elderly_email"] }}</span>
+            </span>
+            <form method="post" action="{{ url_for('caregiver_invitation_response', invitation_id=invitation['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="response" value="accept">
+              <button class="button button-primary" type="submit">Accept</button>
+            </form>
+            <form method="post" action="{{ url_for('caregiver_invitation_response', invitation_id=invitation['id']) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="response" value="decline">
+              <button class="button button-secondary" type="submit">Decline</button>
+            </form>
+          </li>
+          {% else %}
+          <li class="empty-state">No pending caregiver invitations.</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </article>
+      {% if user["role"] == "elderly" %}
+      <article class="info-card notification-history-card">
+        <div class="card-heading">
+          <span class="action-icon icon-blue" aria-hidden="true">✉</span>
+          <div><p class="eyebrow">Alert records</p><h2>Notification history</h2></div>
+        </div>
+        <p>Email records show sending status; they do not prove that a contact read the message.</p>
+        <ul class="item-list">
+          {% for notification in notification_history %}
+          <li class="list-item">
+            <span class="item-copy">
+              <strong>{{ notification["contact_name"] }}</strong>
+              <span>{{ notification["display_time"] }}</span>
+              <span>{{ notification["display_status"] }}</span>
+            </span>
+          </li>
+          {% else %}
+          <li class="empty-state">No notification records yet.</li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% endif %}
+    </section>
+  </main>
+
+  {% include "_messages.html" %}
+  {% include "action_dialogs.html" %}
+  <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
+  <footer class="site-footer">
+    <span>Neighbourly Care · Support for everyday living.</span>
+    <span>Your care information stays private.</span>
+  </footer>
+</body>
+</html>

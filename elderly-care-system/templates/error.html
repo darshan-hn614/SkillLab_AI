@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | Neighbourly Care</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark" aria-hidden="true">+</span><span>Neighbourly Care</span></a>
+  </header>
+  <main class="card" id="main-content">
+    <h1>{{ title }}</h1>
+    <p>{{ message }}</p>
+    <a class="button button-primary" href="{{ url_for('index') }}">Return home</a>
+  </main>
+  <footer class="site-footer"><span>Neighbourly Care · Support for everyday living.</span></footer>
+</body>
+</html>

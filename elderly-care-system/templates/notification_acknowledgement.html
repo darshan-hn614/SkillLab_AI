@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <title>Check-in alert | Neighbourly Care</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <a class="brand" href="{{ url_for('index') }}" aria-label="Neighbourly Care home">
+      <span class="brand-mark" aria-hidden="true">+</span>
+      <span>Neighbourly Care</span>
+    </a>
+  </header>
+  <main class="acknowledgement-page" id="main-content">
+    <section class="info-card acknowledgement-card" aria-labelledby="acknowledgement-title">
+      <p class="eyebrow">Designated contact alert</p>
+      <h1 id="acknowledgement-title">Check-in reminder</h1>
+      <p>An elderly user you are registered to support has not completed their scheduled check-in.</p>
+      <p>Please contact them to confirm they are okay. A missed check-in does not by itself confirm an emergency, and email delivery does not confirm that an alert has been read.</p>
+      {% if notification["acknowledged_at"] %}
+      <p class="notification-confirmation" role="status">You acknowledged receiving this alert. Thank you.</p>
+      {% elif notification["resolved_at"] %}
+      <p class="notification-confirmation" role="status">The user has since completed a late check-in. This alert is resolved.</p>
+      {% elif can_acknowledge %}
+      <form method="post" data-loading-message="Recording your acknowledgement. Please wait.">
+        <button class="button button-primary" type="submit">Acknowledge receiving this alert</button>
+      </form>
+      {% else %}
+      <p class="notification-confirmation" role="status">This alert has not been sent or can no longer be acknowledged.</p>
+      {% endif %}
+    </section>
+  </main>
+  <footer class="site-footer">
+    <span>Neighbourly Care · Your wellbeing matters.</span>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Register | Neighbourly Care</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark" aria-hidden="true">+</span><span>Neighbourly Care</span></a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="{{ url_for('index') }}">Home</a>
+      <a href="{{ url_for('login') }}">Log in</a>
+    </nav>
+  </header>
+  <main class="card" id="main-content">
+    <h1>Create an account</h1>
+    <p>Your account keeps your requests and visits together.</p>
+    {% include "_messages.html" %}
+    <form method="post" action="{{ url_for('register') }}" data-loading-message="Creating your account. Please wait.">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label for="name">Name</label>
+      <input id="name" name="name" type="text" autocomplete="name" maxlength="80" value="{{ name }}" required>
+      <label for="email">Email address</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" value="{{ email }}" required>
+      <label for="phone">Phone number</label>
+      <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="24" value="{{ phone }}" required>
+      <label for="role">Account type</label>
+      <select id="role" name="role" required>
+        {% for role_value, role_label in role_labels.items() %}
+        <option value="{{ role_value }}"{% if role == role_value %} selected{% endif %}>{{ role_label }}</option>
+        {% endfor %}
+      </select>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+      <span class="field-help">Use at least 8 characters.</span>
+      <button class="button button-primary" type="submit">Create account</button>
+    </form>
+    <p class="form-footnote">Already registered? <a href="{{ url_for('login') }}">Log in</a>.</p>
+  </main>
+  <footer class="site-footer"><span>Neighbourly Care · Support for everyday living.</span></footer>
+</body>
+</html>
